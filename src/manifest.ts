@@ -1,0 +1,117 @@
+import fs from 'fs-extra'
+import type { Manifest } from 'webextension-polyfill'
+
+import type PkgType from '../package.json'
+import { isDev, isFirefox, isSafari, r } from '../scripts/utils.ts'
+import {
+  CONTENT_SCRIPT_EXCLUDE_MATCHES,
+  CONTENT_SCRIPT_MATCHES,
+  CREATIVE_CENTER_NAV_IFRAME_MATCHES,
+} from './constants/contentScript.ts'
+
+export async function getManifest() {
+  const pkg = (await fs.readJSON(r('package.json'))) as typeof PkgType
+
+  // update this file to update this manifest.json
+  // can also be conditional based on your need
+  const manifest: Manifest.WebExtensionManifest = {
+    manifest_version: 3,
+    name: `${pkg.displayName || pkg.name}${isDev ? ' Dev' : ''}`,
+    version: pkg.version,
+    description: isSafari
+      ? '自定义哔哩哔哩首页、顶栏和播放器，为 B 站网页添加实用功能。'
+      : pkg.description,
+    homepage_url: pkg.homepage,
+    action: {
+      default_title: pkg.displayName,
+      default_icon: 'assets/icon-512.png',
+    },
+    options_ui: {
+      page: 'dist/options/index.html',
+      open_in_tab: true,
+    },
+
+    // Setting `persistent` to true in Manifest V3 results in an error in Firefox
+    // https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/manifest.json/background
+    background:
+      isFirefox || isSafari
+        ? { scripts: ['./dist/background/index.js'], persistent: isFirefox ? undefined : false }
+        : { service_worker: './dist/background/index.js', type: 'module' },
+
+    icons: {
+      16: 'assets/icon-512.png',
+      48: 'assets/icon-512.png',
+      128: 'assets/icon-512.png',
+    },
+    permissions: [
+      'storage',
+      isSafari ? 'declarativeNetRequestWithHostAccess' : 'declarativeNetRequest',
+      'cookies',
+      ...(!isSafari ? ['scripting'] : []),
+      ...(isFirefox ? ['webRequest', 'webRequestBlocking'] : []),
+    ],
+    host_permissions: ['*://*.bilibili.com/*', '*://*.hdslb.com/*'],
+    // IframePage and IframeDrawer embed supported Bilibili pages and rely on the
+    // content scripts for styling, layout synchronization, and interactions.
+    // Blank frames are not supported pages, so match_about_blank is intentionally omitted.
+    content_scripts: [
+      {
+        matches: [...CONTENT_SCRIPT_MATCHES],
+        exclude_matches: [...CONTENT_SCRIPT_EXCLUDE_MATCHES],
+        js: ['./dist/contentScripts/pageLoading.js', './dist/contentScripts/index.global.js'],
+        run_at: 'document_start',
+        all_frames: true,
+      },
+      {
+        matches: [...CONTENT_SCRIPT_MATCHES],
+        exclude_matches: [...CONTENT_SCRIPT_EXCLUDE_MATCHES],
+        js: ['./dist/contentScripts/inject.global.js'],
+        run_at: 'document_start',
+        all_frames: true,
+        world: 'MAIN',
+      },
+      {
+        matches: [...CREATIVE_CENTER_NAV_IFRAME_MATCHES],
+        js: ['./dist/contentScripts/index.global.js'],
+        run_at: 'document_start',
+        all_frames: true,
+      },
+    ],
+    web_accessible_resources: [
+      {
+        resources: ['assets/*', 'dist/contentScripts/*.js', 'dist/chunks/*.js'],
+        matches: [...CONTENT_SCRIPT_MATCHES],
+      },
+    ],
+    content_security_policy: {
+      extension_pages: "script-src 'self'; object-src 'self'",
+    },
+    ...(isFirefox
+      ? {}
+      : {
+          declarative_net_request: {
+            rule_resources: [
+              {
+                id: 'ruleset_1',
+                enabled: true,
+                path: 'assets/rules.json',
+              },
+            ],
+          },
+        }),
+  }
+
+  if (!isSafari) manifest.optional_permissions = ['downloads']
+
+  if (isDev) manifest.permissions?.push('webNavigation')
+
+  if (isFirefox) {
+    manifest.browser_specific_settings = {
+      gecko: {
+        id: 'addon@celeus.cn',
+      },
+    }
+  }
+
+  return manifest
+}

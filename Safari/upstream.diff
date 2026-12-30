@@ -1,0 +1,119 @@
+--- a/src/background/appClient.ts
++++ b/src/background/appClient.ts
+@@ -154,8 +154,13 @@
+ const APP_CLIENT_HEADER_RULES: { id: number; regexFilter: string; userAgent: string }[] = [
+   {
+     id: 1002,
+-    regexFilter:
+-      '^https://passport\\.bilibili\\.com/(x/passport-tv-login/qrcode/|api/v[23]/oauth2/refresh_token)',
++    // WebKit rejects alternation in declarativeNetRequest regular expressions.
++    regexFilter: '^https://passport\\.bilibili\\.com/x/passport-tv-login/qrcode/',
++    userAgent: DART_USER_AGENT,
++  },
++  {
++    id: 1006,
++    regexFilter: '^https://passport\\.bilibili\\.com/api/v[23]/oauth2/refresh_token',
+     userAgent: DART_USER_AGENT,
+   },
+   {
+@@ -194,9 +199,14 @@
+             { header: 'user-agent', operation: 'set', value: rule.userAgent },
+             { header: 'referer', operation: 'set', value: APP_CLIENT_REFERER },
+             { header: 'origin', operation: 'remove' },
+-            { header: 'sec-ch-ua', operation: 'remove' },
+-            { header: 'sec-ch-ua-mobile', operation: 'remove' },
+-            { header: 'sec-ch-ua-platform', operation: 'remove' },
++            // WebKit rejects the entire update if it contains Chromium client hints.
++            ...(process.env.SAFARI
++              ? []
++              : [
++                  { header: 'sec-ch-ua', operation: 'remove' as const },
++                  { header: 'sec-ch-ua-mobile', operation: 'remove' as const },
++                  { header: 'sec-ch-ua-platform', operation: 'remove' as const },
++                ]),
+           ],
+         },
+         condition: {
+--- a/src/background/index.ts
++++ b/src/background/index.ts
+@@ -86,16 +86,20 @@
+         operation: 'set',
+         value: BILIBILI_DESKTOP_USER_AGENT,
+       },
+-      {
+-        header: 'sec-ch-ua-mobile',
+-        operation: 'set',
+-        value: '?0',
+-      },
+-      {
+-        header: 'sec-ch-ua-platform',
+-        operation: 'set',
+-        value: '"Windows"',
+-      },
++      ...(process.env.SAFARI
++        ? []
++        : [
++            {
++              header: 'sec-ch-ua-mobile',
++              operation: 'set' as const,
++              value: '?0',
++            },
++            {
++              header: 'sec-ch-ua-platform',
++              operation: 'set' as const,
++              value: '"Windows"',
++            },
++          ]),
+     ],
+   },
+   condition: {
+--- a/src/background/loginStateWatcher.ts
++++ b/src/background/loginStateWatcher.ts
+@@ -21,7 +21,8 @@
+  * 例行轮换等值变化会被标签页侧的 mid 比对自然过滤。
+  */
+ export function setupLoginStateWatcher() {
+-  browser.cookies.onChanged.addListener(({ cookie }) => {
++  // Some Safari versions do not expose a cookie change event.
++  browser.cookies?.onChanged?.addListener(({ cookie }) => {
+     const normalizedDomain = cookie.domain.trim().toLowerCase().replace(/^\.+/, '')
+     const isBilibiliDomain =
+       normalizedDomain === 'bilibili.com' || normalizedDomain.endsWith('.bilibili.com')
+--- a/src/manifest.ts
++++ b/src/manifest.ts
+@@ -18,7 +18,9 @@
+     manifest_version: 3,
+     name: `${pkg.displayName || pkg.name}${isDev ? ' Dev' : ''}`,
+     version: pkg.version,
+-    description: pkg.description,
++    description: isSafari
++      ? '自定义哔哩哔哩首页、顶栏和播放器，为 B 站网页添加实用功能。'
++      : pkg.description,
+     homepage_url: pkg.homepage,
+     action: {
+       default_title: pkg.displayName,
+@@ -43,7 +45,7 @@
+     },
+     permissions: [
+       'storage',
+-      'declarativeNetRequest',
++      isSafari ? 'declarativeNetRequestWithHostAccess' : 'declarativeNetRequest',
+       'cookies',
+       ...(!isSafari ? ['scripting'] : []),
+       ...(isFirefox ? ['webRequest', 'webRequestBlocking'] : []),
+--- a/src/utils/i18n.ts
++++ b/src/utils/i18n.ts
+@@ -20,9 +20,10 @@
+   if (preferred && preferred in localeLoaders) return preferred as SupportedLocale
+ 
+   const uiLang = typeof browser !== 'undefined' ? browser.i18n.getUILanguage() : navigator.language
+-  if (uiLang === 'zh-CN' || uiLang === 'zh-SG') return LanguageType.Mandarin_CN
+-  if (uiLang === 'zh-HK' || uiLang === 'zh-MO') return LanguageType.Cantonese
+-  if (uiLang === 'zh-TW') return LanguageType.Mandarin_TW
++  // Safari on macOS can report a script subtag, with or without a region.
++  if (/^zh-Hans(?:-|$)|^zh-(CN|SG)$/i.test(uiLang)) return LanguageType.Mandarin_CN
++  if (/^zh-(?:Hant-)?(HK|MO)$/i.test(uiLang)) return LanguageType.Cantonese
++  if (/^zh-Hant(?:-|$)|^zh-TW$/i.test(uiLang)) return LanguageType.Mandarin_TW
+   return LanguageType.English
+ }
+ 
