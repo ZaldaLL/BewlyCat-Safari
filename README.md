@@ -4,11 +4,26 @@
 
 适用于 macOS Safari 的非官方哔哩哔哩网页扩展，基于 [keleus/BewlyCat v1.8.10](https://github.com/keleus/BewlyCat/releases/tag/v1.8.10)。可自定义 B 站首页、顶栏和播放器，保留上游的设置与功能模块。
 
-**[下载 Safari 扩展 ZIP](https://github.com/ZaldaLL/BewlyCat-Safari/raw/refs/heads/main/downloads/BewlyCat-1.8.10-Safari.zip)** · [SHA-256 校验值](downloads/SHA256SUMS) · [查看适配补丁](Safari/upstream.diff) · [上游功能说明](README-upstream.md)
+[![GitHub Release](https://img.shields.io/github/v/release/ZaldaLL/BewlyCat-Safari?label=Release)](https://github.com/ZaldaLL/BewlyCat-Safari/releases/latest)
+
+**[下载最新版 Safari 扩展](https://github.com/ZaldaLL/BewlyCat-Safari/releases/latest)** · [版本发布记录](https://github.com/ZaldaLL/BewlyCat-Safari/releases) · [SHA-256 校验值](https://github.com/ZaldaLL/BewlyCat-Safari/releases/latest/download/SHA256SUMS) · [查看适配补丁](Safari/upstream.diff) · [上游功能说明](README-upstream.md)
+
+## 下载与校验
+
+当前版本：[v1.8.10-safari.1](https://github.com/ZaldaLL/BewlyCat-Safari/releases/tag/v1.8.10-safari.1)（基于 BewlyCat v1.8.10）。
+
+在 [Releases](https://github.com/ZaldaLL/BewlyCat-Safari/releases/latest) 中下载 `BewlyCat-1.8.10-Safari.zip` 和 `SHA256SUMS` 到同一目录，然后校验：
+
+```sh
+shasum -a 256 -c SHA256SUMS
+# BewlyCat-1.8.10-Safari.zip: OK
+```
+
+请下载 Release 中的 ZIP 文件；GitHub 的绿色 Code 按钮下载的是整个源码仓库。
 
 ## 在 Mac 上临时加载
 
-适用于提供「添加临时扩展」功能的 Safari。请下载上方的扩展 ZIP，GitHub 的绿色 Code 按钮下载的是整个源码仓库。
+适用于提供「添加临时扩展」功能的 Safari。
 
 1. 打开 Safari 浏览器的「设置 → 高级」，勾选「显示网页开发者功能」。
 2. 在「设置 → 开发者」中点「添加临时扩展」，按系统提示完成验证。
@@ -41,9 +56,12 @@ bash Safari/check.sh "$PWD/build-macos/BewlyCat-1.8.10-Safari.zip"
 - 识别 Safari 的简体和繁体中文语言标识，兼容不提供 Cookie 变更事件的环境。
 - 将 WebKit 不支持的网络过滤正则拆分为等价规则，移除 Chromium 专有请求头，将网络规则限制在已授权的网站。
 - 已在 Apple 芯片 Mac 的 Safari 27.3.1 对应 WebKit 环境验证扩展加载、后台启动、域名匹配和网络规则注册。独立的无登录会话已通过 B 站公开接口初始化。未逐项验证登录后的首页、播放器和账号操作。
+- 目前仅面向 macOS Safari，未在 iOS/iPadOS 或其他浏览器中测试。
+
+遇到问题或有适配建议，欢迎到 [Issues](https://github.com/ZaldaLL/BewlyCat-Safari/issues) 反馈，并附上 macOS / Safari 版本和复现步骤。
 
 ## 来源与许可
 
 本仓库基于 [BewlyCat 的固定提交](https://github.com/keleus/BewlyCat/tree/93f019e454308f0724c17581518f62f3ef8d21e6)，源自 [BewlyBewly](https://github.com/BewlyBewly/BewlyBewly)。感谢 Keleus、Hakadao 和所有上游贡献者。此适配由社区独立维护。
 
-使用及再分发请遵守[上游自定义许可证](LICENSE)，包括禁止将扩展封装为独立客户端的条款。本仓库只提供网页扩展和源码。
+使用及再分发请遵守[上游自定义许可证](LICENSE)，包括禁止将扩展封装为独立客户端的条款。本仓库只提供网页扩展和源码，不提供 DMG 或独立桌面应用。
